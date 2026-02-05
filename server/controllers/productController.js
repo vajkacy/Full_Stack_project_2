@@ -78,4 +78,13 @@ If deletedRows is greater than 0, it means the product was there and is now gone
     res.status(500).json({ error: error.message });
   }
 };
-module.exports = { addNewProduct, updateProduct, deleteProduct };
+
+const getAllProduct = async (req, res) => {
+  try {
+    const products = await ProductSchema.findAll();
+    res.status(200).json(products);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+module.exports = { addNewProduct, updateProduct, deleteProduct, getAllProduct };

@@ -9,5 +9,7 @@ router.post('/add', validToken, isAdmin, productController.addNewProduct);
 router.put('/:id', validToken, isAdmin, productController.updateProduct);
 //The path will be /product/
 router.delete('/:id', validToken, isAdmin, productController.deleteProduct);
+//The path will be /product
+router.get('/', productController.getAllProduct);
 
 module.exports = router;
