@@ -37,4 +37,45 @@ const addNewProduct = async (req, res) => {
   }
 };
 
-module.exports = { addNewProduct };
+const updateProduct = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = req.body;
+
+    const updatedRows = await ProductSchema.update(updates, {
+      where: { id: id },
+    });
+
+    if (updatedRows === 0) {
+      return res.status(404).json({ message: 'Product not found! 🔍' });
+    }
+
+    return res
+      .status(200)
+      .json({ message: 'Product updated successfully! ✅' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const deleteProduct = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const deletedRows = await ProductSchema.destroy({
+      where: { id: id },
+    });
+    /*.destroy() method, it returns a number representing exactly how many rows were removed from your database 
+If deletedRows is greater than 0, it means the product was there and is now gone. If it is 0, it means the ID provided didn't match anything.
+*/
+    if (deletedRows === 0) {
+      return res.status(404).json({ message: 'Product not found! 🔍' });
+    }
+
+    // How should we send the successful 204 response here?
+    return res.status(204).send();
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+module.exports = { addNewProduct, updateProduct, deleteProduct };
