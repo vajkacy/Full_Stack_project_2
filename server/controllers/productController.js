@@ -82,34 +82,111 @@ If deletedRows is greater than 0, it means the product was there and is now gone
 
 const getAllProduct = async (req, res) => {
   try {
-    const { category, minPrice, maxPrice, sortBy, order } = req.query;
+    // -----------------------------
+    // 1. Extract query parameters from URL
+    // Example URL:
+    // /api/products?page=2&size=10&category=phone&minPrice=100&maxPrice=500&sortBy=price&order=DESC
+    // -----------------------------
+    const {
+      page,
+      size,
+      category,
+      minPrice,
+      maxPrice,
+      sortBy,
+      order,
+    } = req.query;
+
+    // -----------------------------
+    // 2. Pagination logic
+    // size  -> how many products per page
+    // page  -> which page number
+    // +size -> convert string to number (e.g. "10" -> 10)
+    // default limit = 10 if size is not provided
+    // -----------------------------
+    const limit = size ? +size : 10;
+
+    // offset = how many rows to skip in DB
+    // Example:
+    // page = 1 → offset = 0
+    // page = 2 → offset = 10
+    // page = 3 → offset = 20
+    const offset = page ? (page - 1) * limit : 0;
+
+    // -----------------------------
+    // 3. Filtering conditions object
+    // This object is built dynamically
+    // Only filters that exist in query will be added
+    // -----------------------------
     let condition = {};
 
-    // 1. Filter by Category
+    // Filter by category
+    // If user sends: ?category=laptop
     if (category) {
       condition.category = category;
     }
 
-    // 2. Filter by Price Range
+    // Filter by price range
+    // Supports:
+    // ?minPrice=100
+    // ?maxPrice=500
+    // ?minPrice=100&maxPrice=500
     if (minPrice || maxPrice) {
-      condition.price = {};
-      if (minPrice) condition.price[Op.gte] = Number(minPrice);
-      if (maxPrice) condition.price[Op.lte] = Number(maxPrice);
+      condition.price = {}; // create price filter object
+
+      // Sequelize: price >= minPrice
+      if (minPrice) {
+        condition.price[Op.gte] = Number(minPrice); // convert to number
+      }
+
+      // Sequelize: price <= maxPrice
+      if (maxPrice) {
+        condition.price[Op.lte] = Number(maxPrice); // convert to number
+      }
     }
 
-    // 3. Determine Sort Order
-    // We use a nested array: [[column, direction]]
-    const sortColumn = sortBy || 'createdAt'; // Default to date if no sort provided
-    const sortDirection = order === 'DESC' ? 'DESC' : 'ASC'; // Default to ASC
+    // -----------------------------
+    // 4. Sorting logic
+    // sortBy -> column name (e.g. price, name, createdAt)
+    // order  -> ASC or DESC
+    // -----------------------------
 
-    const products = await ProductSchema.findAll({
-      where: condition,
-      order: [[sortColumn, sortDirection]],
+    // Default sort column = createdAt (newest products)
+    const sortColumn = sortBy || 'createdAt';
+
+    // Only allow ASC or DESC (prevents invalid SQL and injection)
+    const sortDirection = order === 'DESC' ? 'DESC' : 'ASC';
+
+    // -----------------------------
+    // 5. Database query execution
+    // findAndCountAll:
+    // - rows  -> actual products
+    // - count -> total matching products (without pagination)
+    // -----------------------------
+    const result = await ProductSchema.findAndCountAll({
+      where: condition, // filters
+      order: [[sortColumn, sortDirection]], // sorting
+      limit: limit, // page size
+      offset: offset, // pagination offset
     });
 
-    res.status(200).json(products);
+    // -----------------------------
+    // 6. API Response structure
+    // -----------------------------
+    res.status(200).json({
+      totalItems: result.count, // total products in DB that match filter
+      products: result.rows, // current page products
+      totalPages: Math.ceil(result.count / limit), // how many pages exist
+      currentPage: page ? +page : 1, // current page number
+    });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    // -----------------------------
+    // 7. Error handling
+    // -----------------------------
+    res.status(500).json({
+      error: error.message,
+    });
   }
 };
+
 module.exports = { addNewProduct, updateProduct, deleteProduct, getAllProduct };
