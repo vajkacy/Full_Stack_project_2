@@ -1,4 +1,5 @@
 const { ProductSchema } = require('../models/ProductSchema.js');
+const { Op } = require('sequelize');
 
 const addNewProduct = async (req, res) => {
   try {
@@ -81,7 +82,31 @@ If deletedRows is greater than 0, it means the product was there and is now gone
 
 const getAllProduct = async (req, res) => {
   try {
-    const products = await ProductSchema.findAll();
+    const { category, minPrice, maxPrice, sortBy, order } = req.query;
+    let condition = {};
+
+    // 1. Filter by Category
+    if (category) {
+      condition.category = category;
+    }
+
+    // 2. Filter by Price Range
+    if (minPrice || maxPrice) {
+      condition.price = {};
+      if (minPrice) condition.price[Op.gte] = Number(minPrice);
+      if (maxPrice) condition.price[Op.lte] = Number(maxPrice);
+    }
+
+    // 3. Determine Sort Order
+    // We use a nested array: [[column, direction]]
+    const sortColumn = sortBy || 'createdAt'; // Default to date if no sort provided
+    const sortDirection = order === 'DESC' ? 'DESC' : 'ASC'; // Default to ASC
+
+    const products = await ProductSchema.findAll({
+      where: condition,
+      order: [[sortColumn, sortDirection]],
+    });
+
     res.status(200).json(products);
   } catch (error) {
     res.status(500).json({ error: error.message });
